@@ -2,6 +2,7 @@
 import logging
 import asyncio
 import json
+import re
 from typing import Dict, Any
 
 _LOGGER = logging.getLogger(__name__)
