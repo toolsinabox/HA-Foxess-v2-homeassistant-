@@ -1,97 +1,56 @@
-"""Foxess V2 API Client with signature authentication."""
+"""Foxess V2 API Client with browser automation fallback."""
 import logging
-import aiohttp
 import json
 from typing import Dict, Any
-import hashlib
-import time
 
 from .const import BASE_URL
 
 _LOGGER = logging.getLogger(__name__)
 
+# Try to import browser scraper
+try:
+    from .foxess_browser import FoxessV2Browser
+    BROWSER_AVAILABLE = True
+except ImportError:
+    BROWSER_AVAILABLE = False
+
 
 class FoxessV2API:
-    """Foxess V2 API Client with signature-based authentication."""
+    """Foxess V2 API Client using browser automation."""
 
     def __init__(self, username: str, password: str, hass):
         """Initialize the API client."""
         self.username = username
         self.password = password
         self.hass = hass
-        self.session = None
-        self.token = None
+        self.browser = None
         self.device_sn = None
-        self.lang = "en"
-
-    def _generate_signature(self, path: str, timestamp: str) -> str:
-        """Generate MD5 signature for API requests.
         
-        Signature format: MD5("{path}\\r\\n{token}\\r\\n{timestamp}")
-        """
-        text = f"{path}\r\n{self.token}\r\n{timestamp}"
-        signature = hashlib.md5(text.encode('utf-8')).hexdigest()
-        return signature
-
-    def _get_headers(self, path: str) -> Dict[str, str]:
-        """Get request headers with signature."""
-        timestamp = str(round(time.time() * 1000))
-        signature = self._generate_signature(path, timestamp)
-        
-        return {
-            "token": self.token,
-            "lang": self.lang,
-            "timestamp": timestamp,
-            "signature": signature,
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        }
+        if not BROWSER_AVAILABLE:
+            _LOGGER.warning("Browser scraper not available. Install playwright: pip install playwright && playwright install chromium")
 
     async def login(self) -> bool:
-        """Login to Foxess Cloud V2.
-        
-        The login endpoint doesn't require signature, but returns a token
-        that must be used with signature for subsequent requests.
-        """
+        """Login to Foxess Cloud V2 using browser automation."""
         try:
-            if self.session is None:
-                timeout = aiohttp.ClientTimeout(total=30)
-                self.session = aiohttp.ClientSession(timeout=timeout)
-
-            login_data = {
-                "user": self.username,
-                "password": self.password,
-            }
-
-            headers = {
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            }
-
-            # Try the generic/v0/login endpoint
-            _LOGGER.debug("Attempting login to Foxess V2...")
+            if not BROWSER_AVAILABLE:
+                raise Exception("Playwright not installed. Please install: pip install playwright && playwright install chromium")
             
-            async with self.session.post(
-                f"{BASE_URL}/generic/v0/login",
-                json=login_data,
-                headers=headers,
-            ) as response:
-                result = await response.json()
-                
-                if result.get("errno") == 0:
-                    self.token = result.get("result", {}).get("token")
-                    _LOGGER.info("Successfully logged in to Foxess Cloud V2")
-                    return True
-                else:
-                    error_msg = result.get("msg", "Unknown error")
-                    error_code = result.get("errno")
-                    _LOGGER.error(f"Login failed: {error_msg} (errno: {error_code})")
-                    raise Exception(f"Login failed: {error_msg}")
+            _LOGGER.info("Logging in to Foxess V2 using browser automation...")
+            
+            # Create browser instance
+            self.browser = FoxessV2Browser(self.username, self.password)
+            
+            # Start browser and login
+            success = await self.browser.login()
+            
+            if success:
+                _LOGGER.info("Successfully logged in to Foxess Cloud V2")
+                return True
+            else:
+                raise Exception("Browser login failed")
 
         except Exception as err:
-            _LOGGER.error("Error during login: %s", err)
+            _LOGGER.error(f"Error during login: {err}")
             raise
 
     async def get_data(self) -> Dict[str, Any]:
