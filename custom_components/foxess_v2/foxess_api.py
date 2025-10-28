@@ -1,11 +1,13 @@
-"""Foxess V2 API Client."""
+"""Foxess V2 API Client using web scraping."""
 import logging
 import aiohttp
 from bs4 import BeautifulSoup
 import json
 from typing import Dict, Any
+import asyncio
+from datetime import datetime
 
-from .const import BASE_URL, LOGIN_URL, API_URL
+from .const import BASE_URL
 
 _LOGGER = logging.getLogger(__name__)
 
