@@ -25,17 +25,22 @@ class FoxessV2API:
         self.device_sn = None
 
     async def login(self) -> bool:
-        """Login to Foxess Cloud."""
+        """Login to Foxess Cloud V2.
+        
+        Note: This attempts multiple login endpoints as Foxess V2 uses a 
+        JavaScript-heavy SPA that may require different authentication methods.
+        """
         try:
             if self.session is None:
-                self.session = aiohttp.ClientSession()
+                timeout = aiohttp.ClientTimeout(total=30)
+                self.session = aiohttp.ClientSession(timeout=timeout)
 
-            # Get the login page first to get any CSRF tokens
-            async with self.session.get(f"{BASE_URL}/v2/") as response:
-                html = await response.text()
-                soup = BeautifulSoup(html, 'html.parser')
-
-            # Prepare login data
+            # Try different login endpoints
+            login_endpoints = [
+                f"{BASE_URL}/c/v0/user/login",  # V0 API endpoint
+                f"{BASE_URL}/op/v0/user/login",  # Operations API
+            ]
+            
             login_data = {
                 "user": self.username,
                 "password": self.password,
@@ -44,23 +49,41 @@ class FoxessV2API:
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
             }
 
-            # Attempt login
-            async with self.session.post(
-                f"{BASE_URL}/op/v0/user/login",
-                json=login_data,
-                headers=headers,
-            ) as response:
-                result = await response.json()
-                
-                if result.get("errno") == 0:
-                    self.token = result.get("result", {}).get("token")
-                    _LOGGER.info("Successfully logged in to Foxess Cloud")
-                    return True
-                else:
-                    _LOGGER.error("Login failed: %s", result.get("msg"))
-                    raise Exception(f"Login failed: {result.get('msg')}")
+            # Try each endpoint
+            for endpoint in login_endpoints:
+                try:
+                    _LOGGER.debug(f"Attempting login at: {endpoint}")
+                    
+                    async with self.session.post(
+                        endpoint,
+                        json=login_data,
+                        headers=headers,
+                    ) as response:
+                        content_type = response.headers.get('Content-Type', '')
+                        
+                        if 'json' in content_type:
+                            result = await response.json()
+                            
+                            if result.get("errno") == 0:
+                                self.token = result.get("result", {}).get("token")
+                                _LOGGER.info("Successfully logged in to Foxess Cloud V2")
+                                return True
+                            else:
+                                _LOGGER.warning(f"Login failed at {endpoint}: {result.get('msg')}")
+                        else:
+                            _LOGGER.warning(f"Non-JSON response from {endpoint}")
+                            
+                except Exception as e:
+                    _LOGGER.debug(f"Login attempt failed at {endpoint}: {e}")
+                    continue
+            
+            # If all attempts fail
+            error_msg = "Unable to login - all endpoints failed. Foxess V2 may use browser-based authentication."
+            _LOGGER.error(error_msg)
+            raise Exception(error_msg)
 
         except Exception as err:
             _LOGGER.error("Error during login: %s", err)
