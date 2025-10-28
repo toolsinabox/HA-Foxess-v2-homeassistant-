@@ -110,35 +110,52 @@ class FoxessV2Browser:
                 () => {
                     const result = {};
                     
-                    // Try to find data in various ways
-                    // Method 1: Look for data in window object
-                    if (window.realTimeData) {
-                        Object.assign(result, window.realTimeData);
-                    }
+                    // Extract all text data from the dashboard
+                    const textData = {};
+                    document.querySelectorAll('[class*="value"], [class*="data"], [class*="power"]').forEach((el, i) => {
+                        const text = el.textContent.trim();
+                        if (text && text.length < 50) {
+                            textData[text] = text;
+                        }
+                    });
                     
-                    // Method 2: Look for Vue data
-                    if (window.__vue__) {
-                        const vueData = window.__vue__.$data || {};
-                        Object.assign(result, vueData);
-                    }
-                    
-                    // Method 3: Extract from DOM elements
-                    const extractFromDOM = () => {
-                        const domData = {};
+                    // Parse known patterns
+                    for (const [key, value] of Object.entries(textData)) {
+                        // PV Power
+                        if (key.includes('kW') && !key.includes('Today') && !key.includes('Total')) {
+                            const match = key.match(/([0-9.]+)kW/);
+                            if (match) result.pv_power = parseFloat(match[1]);
+                        }
                         
-                        // Look for power values
-                        document.querySelectorAll('[class*="power"], [class*="value"]').forEach(el => {
-                            const text = el.textContent.trim();
-                            const label = el.getAttribute('aria-label') || el.previousElementSibling?.textContent || '';
-                            if (text && label) {
-                                domData[label] = text;
+                        // Battery SOC
+                        if (key.includes('SOC:')) {
+                            const match = key.match(/SOC:([0-9]+)%/);
+                            if (match) result.battery_soc = parseFloat(match[1]);
+                        }
+                        
+                        // Today/Total patterns
+                        if (key.includes('PV Yield') && key.includes('/')) {
+                            const match = key.match(/([0-9.]+)\/ ([0-9.]+)/);
+                            if (match) {
+                                result.energy_today = parseFloat(match[1]);
+                                result.energy_total = parseFloat(match[2]);
                             }
-                        });
+                        }
                         
-                        return domData;
-                    };
-                    
-                    Object.assign(result, extractFromDOM());
+                        if (key.includes('Feed-in') && key.includes('/')) {
+                            const match = key.match(/([0-9.]+)\/ ([0-9.]+)/);
+                            if (match) {
+                                result.feed_in_energy_today = parseFloat(match[1]);
+                            }
+                        }
+                        
+                        if (key.includes('Consumption') && key.includes('/')) {
+                            const match = key.match(/([0-9.]+)\/ ([0-9.]+)/);
+                            if (match) {
+                                result.grid_consumption_today = parseFloat(match[1]);
+                            }
+                        }
+                    }
                     
                     return result;
                 }
@@ -146,14 +163,40 @@ class FoxessV2Browser:
             
             _LOGGER.debug(f"Extracted data: {data}")
             
-            # Parse and normalize the data
-            normalized_data = self._normalize_data(data)
+            # Ensure we have at least some data
+            if not data:
+                # Fallback: get any visible numbers
+                data = await self._extract_fallback_data()
             
-            return normalized_data
+            return data
 
         except Exception as err:
             _LOGGER.error(f"Error getting data: {err}")
             raise
+
+    async def _extract_fallback_data(self) -> Dict[str, Any]:
+        """Fallback method to extract data."""
+        try:
+            page_text = await self.page.content()
+            
+            # Simple regex patterns to find data
+            import re
+            
+            data = {}
+            
+            # Find SOC
+            soc_match = re.search(r'SOC:(\d+)%', page_text)
+            if soc_match:
+                data['battery_soc'] = float(soc_match.group(1))
+            
+            # Find power values
+            power_matches = re.findall(r'(\d+\.?\d*)kW', page_text)
+            if power_matches:
+                data['pv_power'] = float(power_matches[0])
+            
+            return data
+        except:
+            return {}
 
     def _normalize_data(self, raw_data: Dict) -> Dict[str, Any]:
         """Normalize scraped data to match our sensor format."""
