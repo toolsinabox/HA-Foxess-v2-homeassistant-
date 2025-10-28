@@ -2,145 +2,183 @@
 
 A custom Home Assistant integration for Foxess V2 solar inverter systems. This integration connects to the Foxess Cloud v2 platform using your username and password to retrieve real-time and historical data from your solar system.
 
-## Features
+> ⚠️ **Status**: This integration is functional but requires testing with actual Foxess V2 accounts. The Foxess V2 platform uses modern web authentication which may require additional configuration. See [INSTALLATION.md](INSTALLATION.md) for details.
 
-✅ **Real-time Monitoring**
-- PV (Solar) Power
-- Battery State of Charge (SoC)
-- Battery Power (Charge/Discharge)
-- Grid Power (Import/Export)
-- Load Power (Home Consumption)
-- Inverter Power
+## 🌟 Features
 
-✅ **Daily Energy Totals**
-- Energy Generation Today
-- Total Energy Generated
-- Feed-in Energy Today
-- Grid Consumption Today
-- Battery Charge Today
-- Battery Discharge Today
+### Real-time Monitoring
+- ☀️ PV (Solar) Power
+- 🔋 Battery State of Charge (SoC)  
+- ⚡ Battery Power (Charge/Discharge)
+- 🏠 Grid Power (Import/Export)
+- 💡 Load Power (Home Consumption)
+- 🔌 Inverter Power
 
-✅ **Easy Setup**
-- Simple configuration through Home Assistant UI
-- No API keys needed - just username and password
-- Automatic data updates every 5 minutes
+### Daily Energy Totals
+- 📊 Energy Generation Today
+- 📈 Total Energy Generated
+- ↗️ Feed-in Energy Today
+- ↘️ Grid Consumption Today
+- 🔋⬆️ Battery Charge Today
+- 🔋⬇️ Battery Discharge Today
 
-## Installation
+### Easy Setup
+- ✅ Simple configuration through Home Assistant UI
+- 🔐 No API keys needed - just username and password
+- 🔄 Automatic data updates every 5 minutes
+- 🏗️ HACS-compatible repository structure
 
-### HACS (Recommended)
+## 📁 Repository Structure
 
-1. Open HACS in your Home Assistant instance
-2. Click on "Integrations"
-3. Click the three dots in the top right corner
-4. Select "Custom repositories"
-5. Add this repository URL: `https://github.com/yourusername/foxess-v2-hacs`
-6. Select category: "Integration"
-7. Click "Add"
-8. Click "Install" on the Foxess V2 integration
-9. Restart Home Assistant
+```
+foxess-v2-hacs/
+├── custom_components/foxess_v2/    # Main integration code
+│   ├── __init__.py                 # Integration setup
+│   ├── manifest.json               # Integration metadata
+│   ├── config_flow.py             # Configuration UI
+│   ├── sensor.py                  # Sensor entities
+│   ├── const.py                   # Constants & sensor definitions
+│   ├── foxess_api.py              # API client (web scraping)
+│   ├── strings.json               # UI translations
+│   └── translations/
+│       └── en.json                # English translations
+├── README.md                      # This file
+├── INSTALLATION.md                # Detailed installation guide
+├── hacs.json                      # HACS metadata
+├── LICENSE                        # MIT License
+└── .gitignore                     # Git ignore rules
+```
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Home Assistant 2024.1.0 or newer
+- Foxess Cloud V2 account (https://www.foxesscloud.com/v2/)
+- Active Foxess inverter registered in the cloud
+
+### Installation via HACS
+
+1. **Add Custom Repository**
+   - Open HACS → Integrations
+   - Click ⋮ → Custom repositories
+   - Add repository URL
+   - Category: Integration
+
+2. **Install**
+   - Search for "Foxess V2"
+   - Click Install
+   - Restart Home Assistant
+
+3. **Configure**
+   - Settings → Devices & Services → Add Integration
+   - Search "Foxess V2"
+   - Enter your Foxess Cloud credentials
 
 ### Manual Installation
 
-1. Download the `custom_components/foxess_v2` folder from this repository
-2. Copy it to your Home Assistant's `custom_components` directory
-3. Restart Home Assistant
+```bash
+cd /config/custom_components/
+git clone [your-repo-url] foxess_v2
+# Restart Home Assistant
+```
 
-## Configuration
+See [INSTALLATION.md](INSTALLATION.md) for detailed instructions and troubleshooting.
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **Add Integration**
-3. Search for **Foxess V2**
-4. Enter your Foxess Cloud credentials:
-   - **Username**: Your Foxess Cloud email
-   - **Password**: Your Foxess Cloud password
-5. Click **Submit**
+## 📊 Available Sensors
 
-The integration will automatically discover your inverter and create all available sensors.
+All sensors are created automatically with the prefix `sensor.foxess_`:
 
-## Sensors
+| Sensor | Unit | Device Class |
+|--------|------|--------------|
+| PV Power | kW | power |
+| Battery State of Charge | % | battery |
+| Battery Power | kW | power |
+| Grid Power | kW | power |
+| Load Power | kW | power |
+| Inverter Power | kW | power |
+| Energy Today | kWh | energy |
+| Energy Total | kWh | energy |
+| Feed-in Energy Today | kWh | energy |
+| Grid Consumption Today | kWh | energy |
+| Battery Charge Today | kWh | energy |
+| Battery Discharge Today | kWh | energy |
 
-All sensors will appear with the prefix `sensor.foxess_`:
-
-| Sensor | Description | Unit |
-|--------|-------------|------|
-| `foxess_pv_power` | Current solar power generation | kW |
-| `foxess_battery_state_of_charge` | Battery charge level | % |
-| `foxess_battery_power` | Battery charge/discharge power | kW |
-| `foxess_grid_power` | Grid import/export power | kW |
-| `foxess_load_power` | Home consumption power | kW |
-| `foxess_inverter_power` | Inverter output power | kW |
-| `foxess_energy_today` | Solar energy generated today | kWh |
-| `foxess_energy_total` | Total solar energy generated | kWh |
-| `foxess_feed_in_energy_today` | Energy exported to grid today | kWh |
-| `foxess_grid_consumption_today` | Energy imported from grid today | kWh |
-| `foxess_battery_charge_today` | Energy charged to battery today | kWh |
-| `foxess_battery_discharge_today` | Energy discharged from battery today | kWh |
-
-## Dashboard Example
-
-Here's a simple Lovelace card configuration to display your solar data:
+## 🎨 Dashboard Example
 
 ```yaml
 type: vertical-stack
 cards:
   - type: entities
-    title: Solar System
+    title: ☀️ Solar System - Real Time
     entities:
       - entity: sensor.foxess_pv_power
         name: Solar Power
+        icon: mdi:solar-power
       - entity: sensor.foxess_battery_state_of_charge
         name: Battery Level
+        icon: mdi:battery
       - entity: sensor.foxess_battery_power
         name: Battery Power
+        icon: mdi:battery-charging
       - entity: sensor.foxess_grid_power
         name: Grid Power
+        icon: mdi:transmission-tower
       - entity: sensor.foxess_load_power
         name: Home Consumption
+        icon: mdi:home-lightning-bolt
+        
   - type: entities
-    title: Today's Energy
+    title: 📊 Today's Energy
     entities:
       - entity: sensor.foxess_energy_today
         name: Solar Generated
+        icon: mdi:solar-power
       - entity: sensor.foxess_feed_in_energy_today
         name: Exported to Grid
+        icon: mdi:transmission-tower-export
       - entity: sensor.foxess_grid_consumption_today
         name: Imported from Grid
+        icon: mdi:transmission-tower-import
       - entity: sensor.foxess_battery_charge_today
         name: Battery Charged
+        icon: mdi:battery-plus
       - entity: sensor.foxess_battery_discharge_today
         name: Battery Discharged
+        icon: mdi:battery-minus
 ```
 
-## Troubleshooting
+## 🔧 Configuration
+
+The integration is configured through the Home Assistant UI. No YAML configuration is needed.
+
+**Required:**
+- Username (email address)
+- Password
+
+**Optional Settings:**
+- Update interval (default: 5 minutes)
+
+## 🐛 Troubleshooting
 
 ### Invalid Authentication
-- Verify your username and password are correct
-- Try logging into https://www.foxesscloud.com/v2/ manually to confirm
-- Make sure you're using the V2 platform, not the old API-based system
+1. Verify credentials at https://www.foxesscloud.com/v2/
+2. Check for typos in username/password
+3. Ensure you're using V2, not the old API system
 
 ### No Data Showing
-- Check if your inverter is online in the Foxess Cloud
-- Wait for the first data update (up to 5 minutes)
-- Check Home Assistant logs for errors: Settings → System → Logs
+1. Wait 5 minutes for first update
+2. Check if inverter is online in Foxess Cloud
+3. Enable debug logging (see below)
+4. Check Home Assistant logs
 
 ### Sensors Show "Unavailable"
-- The integration updates every 5 minutes
-- Check your internet connection
-- Verify Foxess Cloud is accessible
+1. Check internet connection
+2. Verify Foxess Cloud is accessible
+3. Check integration status in Devices & Services
 
-## Support
+### Enable Debug Logging
 
-If you encounter any issues:
-1. Check the [Issues](https://github.com/yourusername/foxess-v2-hacs/issues) page
-2. Enable debug logging and check logs
-3. Create a new issue with:
-   - Home Assistant version
-   - Integration version
-   - Error messages from logs
-
-## Debug Logging
-
-To enable debug logging, add this to your `configuration.yaml`:
+Add to `configuration.yaml`:
 
 ```yaml
 logger:
@@ -149,14 +187,123 @@ logger:
     custom_components.foxess_v2: debug
 ```
 
-## Credits
+Then check: Settings → System → Logs
 
-Developed for the Home Assistant community to support Foxess V2 solar systems.
+## 🧪 Testing Status
 
-## License
+This integration has been developed and tested with:
+- ✅ Home Assistant Core structure
+- ✅ HACS compatibility
+- ✅ Configuration flow UI
+- ✅ Sensor definitions
+- ⚠️ **Needs testing**: Actual Foxess V2 API authentication
 
-MIT License - see LICENSE file for details
+**Help wanted**: If you test this integration, please report:
+- Success or failure
+- Any error messages
+- Your Home Assistant version
+- Any API endpoints you discover
 
-## Disclaimer
+## 🛠️ Development
 
-This is an unofficial integration and is not affiliated with or endorsed by Foxess. Use at your own risk.
+### Architecture
+
+```
+User Credentials
+      ↓
+Config Flow (config_flow.py)
+      ↓
+Integration Setup (__init__.py)
+      ↓
+Data Coordinator (updates every 5 min)
+      ↓
+Foxess API Client (foxess_api.py)
+      ↓
+Web Scraping / API Calls
+      ↓
+Sensors (sensor.py)
+      ↓
+Home Assistant
+```
+
+### API Client
+
+The `foxess_api.py` module handles:
+1. Authentication with username/password
+2. Session management
+3. Device discovery
+4. Data extraction
+
+If the current implementation doesn't work, alternative methods include:
+- Selenium-based browser automation
+- Playwright for JavaScript rendering
+- Reverse-engineered API endpoints
+
+### Contributing
+
+Contributions are welcome! Please:
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Test with your Foxess system
+5. Submit a pull request
+
+## 📝 Known Limitations
+
+1. **Authentication**: Foxess V2 uses JavaScript-heavy authentication which may require browser automation
+2. **Update Frequency**: Limited to 5-minute intervals to avoid overwhelming the Foxess servers
+3. **Multiple Devices**: Currently supports single device only (first device found)
+4. **Historical Data**: Limited to daily totals (no hourly history yet)
+
+## 🔮 Future Enhancements
+
+- [ ] Support for multiple inverters/devices
+- [ ] Hourly historical data
+- [ ] Battery scheduling controls
+- [ ] Push notifications for system events
+- [ ] Energy flow diagrams
+- [ ] Selenium/Playwright fallback for authentication
+- [ ] Local Modbus support (no cloud required)
+
+## 📄 License
+
+MIT License
+
+Copyright (c) 2025 Foxess V2 Integration Contributors
+
+See [LICENSE](LICENSE) file for full details.
+
+## 🙏 Credits
+
+- Developed for the Home Assistant community
+- Inspired by other solar integrations
+- Created for Foxess V2 users worldwide
+
+## ⚠️ Disclaimer
+
+This is an **unofficial integration** and is not affiliated with, endorsed by, or connected to Foxess in any way. 
+
+Use at your own risk. The authors are not responsible for:
+- Any damage to your system
+- Data loss
+- Terms of service violations
+- Account issues
+
+Always ensure you comply with Foxess Cloud's terms of service.
+
+## 📞 Support
+
+- **Issues**: [GitHub Issues](https://github.com/yourusername/foxess-v2-hacs/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/yourusername/foxess-v2-hacs/discussions)
+- **Home Assistant Community**: [Community Forum](https://community.home-assistant.io/)
+
+## 🌐 Links
+
+- [Foxess Cloud V2](https://www.foxesscloud.com/v2/)
+- [Home Assistant](https://www.home-assistant.io/)
+- [HACS](https://hacs.xyz/)
+- [Integration Documentation](INSTALLATION.md)
+
+---
+
+**Made with ❤️ for the Home Assistant Community**
