@@ -1,77 +1,62 @@
-"""Foxess V2 API Client with browser automation fallback."""
+"""Foxess V2 API Client - calls local add-on."""
 import logging
-import json
+import aiohttp
 from typing import Dict, Any
-
-from .const import BASE_URL
 
 _LOGGER = logging.getLogger(__name__)
 
-# Try to import browser scraper
-try:
-    from .foxess_browser import FoxessV2Browser
-    BROWSER_AVAILABLE = True
-except ImportError:
-    BROWSER_AVAILABLE = False
-
 
 class FoxessV2API:
-    """Foxess V2 API Client using browser automation."""
+    """Foxess V2 API Client using local add-on."""
 
     def __init__(self, username: str, password: str, hass):
         """Initialize the API client."""
         self.username = username
         self.password = password
         self.hass = hass
-        self.browser = None
-        self.device_sn = None
-        
-        if not BROWSER_AVAILABLE:
-            _LOGGER.warning("Browser scraper not available. Install playwright: pip install playwright && playwright install chromium")
+        self.addon_url = "http://localhost:8099"
+        self.session = None
 
     async def login(self) -> bool:
-        """Login to Foxess Cloud V2 using browser automation."""
+        """Check if add-on is running."""
         try:
-            if not BROWSER_AVAILABLE:
-                raise Exception("Playwright not installed. Please install: pip install playwright && playwright install chromium")
+            if not self.session:
+                self.session = aiohttp.ClientSession()
             
-            _LOGGER.info("Logging in to Foxess V2 using browser automation...")
-            
-            # Create browser instance
-            self.browser = FoxessV2Browser(self.username, self.password)
-            
-            # Start browser and login
-            success = await self.browser.login()
-            
-            if success:
-                _LOGGER.info("Successfully logged in to Foxess Cloud V2")
-                return True
-            else:
-                raise Exception("Browser login failed")
-
+            # Check add-on health
+            async with self.session.get(f"{self.addon_url}/health", timeout=aiohttp.ClientTimeout(total=5)) as response:
+                if response.status == 200:
+                    _LOGGER.info("Foxess V2 add-on is running")
+                    return True
+                else:
+                    raise Exception("Add-on not responding")
+        
         except Exception as err:
-            _LOGGER.error(f"Error during login: {err}")
-            raise
+            _LOGGER.error(f"Cannot connect to Foxess V2 add-on. Make sure the add-on is installed and running: {err}")
+            raise Exception("Foxess V2 add-on not found. Please install and start the 'Foxess V2 Scraper' add-on first.")
 
     async def get_data(self) -> Dict[str, Any]:
-        """Get all data from Foxess Cloud using browser scraping."""
+        """Get data from add-on."""
         try:
-            if not self.browser:
-                await self.login()
-
-            _LOGGER.debug("Getting data from Foxess V2...")
+            if not self.session:
+                self.session = aiohttp.ClientSession()
             
-            # Get data from browser
-            data = await self.browser.get_data()
-            
-            _LOGGER.debug(f"Retrieved data: {data}")
-            return data
-
+            # Get data from add-on
+            async with self.session.get(f"{self.addon_url}/data", timeout=aiohttp.ClientTimeout(total=30)) as response:
+                result = await response.json()
+                
+                if result.get('status') == 'success':
+                    data = result.get('data', {})
+                    _LOGGER.debug(f"Retrieved data from add-on: {data}")
+                    return data
+                else:
+                    raise Exception(f"Add-on returned error: {result.get('message')}")
+        
         except Exception as err:
-            _LOGGER.error(f"Error getting data: {err}")
+            _LOGGER.error(f"Error getting data from add-on: {err}")
             raise
 
     async def close(self):
-        """Close the browser session."""
-        if self.browser:
-            await self.browser.close()
+        """Close the session."""
+        if self.session:
+            await self.session.close()
