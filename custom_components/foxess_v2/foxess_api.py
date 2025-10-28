@@ -95,21 +95,19 @@ class FoxessV2API:
             raise
 
     async def get_data(self) -> Dict[str, Any]:
-        """Get all data from Foxess Cloud."""
+        """Get all data from Foxess Cloud using signed requests."""
         try:
             if not self.token:
                 await self.login()
 
-            headers = {
-                "token": self.token,
-                "Accept": "application/json",
-            }
-
             data = {}
 
             # Get device list first
+            path = "/generic/v0/device/list"
+            headers = self._get_headers(path)
+            
             async with self.session.get(
-                f"{BASE_URL}/op/v0/device/list",
+                f"{BASE_URL}{path}",
                 headers=headers,
             ) as response:
                 result = await response.json()
@@ -117,15 +115,18 @@ class FoxessV2API:
                     devices = result.get("result", [])
                     if devices:
                         self.device_sn = devices[0].get("deviceSN")
-                        _LOGGER.debug("Found device: %s", self.device_sn)
+                        _LOGGER.debug(f"Found device: {self.device_sn}")
 
             if not self.device_sn:
                 _LOGGER.error("No devices found")
                 return data
 
             # Get real-time data
+            path = "/generic/v0/device/real/query"
+            headers = self._get_headers(path)
+            
             async with self.session.get(
-                f"{BASE_URL}/op/v0/device/real/query",
+                f"{BASE_URL}{path}",
                 params={"sn": self.device_sn},
                 headers=headers,
             ) as response:
@@ -135,8 +136,11 @@ class FoxessV2API:
                     data.update(self._parse_real_data(real_data))
 
             # Get report data (daily totals)
+            path = "/generic/v0/device/report/day"
+            headers = self._get_headers(path)
+            
             async with self.session.get(
-                f"{BASE_URL}/op/v0/device/report/day",
+                f"{BASE_URL}{path}",
                 params={"sn": self.device_sn},
                 headers=headers,
             ) as response:
@@ -146,8 +150,11 @@ class FoxessV2API:
                     data.update(self._parse_report_data(report_data))
 
             # Get battery data
+            path = "/generic/v0/device/battery/info"
+            headers = self._get_headers(path)
+            
             async with self.session.get(
-                f"{BASE_URL}/op/v0/device/battery/info",
+                f"{BASE_URL}{path}",
                 params={"sn": self.device_sn},
                 headers=headers,
             ) as response:
@@ -156,11 +163,11 @@ class FoxessV2API:
                     battery_data = result.get("result", {})
                     data.update(self._parse_battery_data(battery_data))
 
-            _LOGGER.debug("Retrieved data: %s", data)
+            _LOGGER.debug(f"Retrieved data: {data}")
             return data
 
         except Exception as err:
-            _LOGGER.error("Error getting data: %s", err)
+            _LOGGER.error(f"Error getting data: {err}")
             # Try to re-login
             self.token = None
             raise
