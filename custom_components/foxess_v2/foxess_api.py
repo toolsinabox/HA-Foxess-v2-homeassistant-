@@ -12,7 +12,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class FoxessV2API:
-    """Foxess V2 API Client."""
+    """Foxess V2 API Client with signature-based authentication."""
 
     def __init__(self, username: str, password: str, hass):
         """Initialize the API client."""
@@ -22,6 +22,31 @@ class FoxessV2API:
         self.session = None
         self.token = None
         self.device_sn = None
+        self.lang = "en"
+
+    def _generate_signature(self, path: str, timestamp: str) -> str:
+        """Generate MD5 signature for API requests.
+        
+        Signature format: MD5("{path}\\r\\n{token}\\r\\n{timestamp}")
+        """
+        text = f"{path}\r\n{self.token}\r\n{timestamp}"
+        signature = hashlib.md5(text.encode('utf-8')).hexdigest()
+        return signature
+
+    def _get_headers(self, path: str) -> Dict[str, str]:
+        """Get request headers with signature."""
+        timestamp = str(round(time.time() * 1000))
+        signature = self._generate_signature(path, timestamp)
+        
+        return {
+            "token": self.token,
+            "lang": self.lang,
+            "timestamp": timestamp,
+            "signature": signature,
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
 
     async def login(self) -> bool:
         """Login to Foxess Cloud V2.
