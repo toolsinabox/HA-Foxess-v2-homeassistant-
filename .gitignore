@@ -42,3 +42,7 @@ venv.bak/
 *.swo
 *~
 .DS_Store
+-e 
+# Environment files
+*.env
+*.env.*
